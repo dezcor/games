@@ -37,6 +37,13 @@ npx serve .
   - Flat functions, module-level state
   - Aliens speed up as fewer remain, difficulty increases per level
   - Board: 240×400 canvas
+- `fluid/` — real-time particle fluid/sand simulation (sandbox, no score)
+  - Script load order: `simulation.js` → `renderer.js` → `main.js`
+  - `FluidSim` class: Clavet et al. 2005 double-density relaxation, spatial hash grid, typed arrays (capacity 3200), fixed 60 Hz timestep
+  - Two materials: `water` (fluid, allows negative pressure/cohesion) and `sand` (granular: cohesion via high rest density `rho0` + negative pressure, tangential viscosity `tau`, and anisotropic `drag` aligned with gravity — damps the perpendicular component so the pile keeps its shape while the parallel component (falling) stays free)
+  - Walls are strokes of collision circles, grid-indexed, rebuilt when dirty
+  - Rendering via pregenerated sprite LUT (48 velocity steps); water uses `lighter` compositing
+  - Board: canvas sized to the stage, dpr capped at 2
 
 ## Game controls
 
@@ -77,6 +84,7 @@ Volume (SFX + BGM) and mute states are persisted per game in `localStorage` for 
 - `asteroid_ship_skin` — Asteroids selected ship color (`cyan`/`amber`/`green`/`pink`/`white`/`magenta`)
 - `asteroid_achievements` — Asteroids achievements map (JSON `{ id: { unlocked, date } }`)
 - `asteroid_tutorial_dismissed` — Asteroids tutorial "do not show again" flag
+- `fluid_prefs` — Fluid sandbox prefs (JSON: mode, count, radius, gravity, tools)
 
 ## Easter egg
 
@@ -119,5 +127,6 @@ Per-game identity:
 - Minesweeper: olive field plates, hazard tape and stencil titles (Saira Stencil One); canvas numbers still use Press Start 2P
 - El Gato: chalkboard and wooden frame (Caveat + Nunito)
 - Una pregunta rara: midnight letter, serif type and ruled paper (Instrument Serif + Caveat)
+- Fluidos: dark lab, water-cyan / sand-amber accent switching (Chakra Petch)
 
 ## No tests, no CI, no linting, no formatting config
