@@ -56,6 +56,14 @@ npx serve .
   - Script load order: `js/constants.js` → `js/domain/*` → `js/ports/*` → `js/adapters/*` → `js/game.js` (domain files in the order listed in `index.html`)
   - Aliens speed up as fewer remain, difficulty increases per level
   - Board: 240×400 canvas
+- `fluid/` — real-time particle fluid/sand simulation (sandbox, no score), hexagonal layout in `js/`
+  - Pure domain in `js/domain/fluid.js` (`FluidSim`: rules, tools and physics; no DOM, no localStorage); port contracts in `js/ports/` (clock, renderer, pointer, hud, input, repository); adapters in `js/adapters/` (frame loop, canvas renderer with sprite LUT, pointer, DOM panel/HUD, keyboard, localStorage); composition root in `js/game.js`
+  - Script load order: `js/constants.js` → `js/domain/fluid.js` → `js/ports/*` → `js/adapters/*` → `js/game.js` (files in the order listed in `index.html`)
+  - Clavet et al. 2005 double-density relaxation, spatial hash grid, typed arrays (capacity 3200), fixed 60 Hz timestep with accumulator driven by `FrameAdapter`
+  - Two materials: `water` (fluid, allows negative pressure/cohesion) and `sand` (granular: cohesion via high rest density `rho0` + negative pressure, tangential viscosity `tau`, and anisotropic `drag` aligned with gravity — damps the perpendicular component so the pile keeps its shape while the parallel component (falling) stays free)
+  - Walls are strokes of collision circles, grid-indexed, rebuilt when dirty; tools (draw/push/wall) are domain rules that consume the `PointerAdapter` state each step
+  - Rendering via pregenerated sprite LUT (48 velocity steps); water uses `lighter` compositing
+  - Board: canvas sized to the stage, dpr capped at 2
 
 ## Game controls
 
@@ -108,6 +116,7 @@ Volume (SFX + BGM) and mute states are persisted per game in `localStorage` for 
 - `hookrun_highscores` — Hook Run top 5 (JSON array)
 - `hookrun_player_name` — Hook Run player name (string)
 - `hookrun_audio_volume` / `hookrun_sfx_muted` / `hookrun_bgm_volume` / `hookrun_bgm_muted` — Hook Run audio prefs
+- `fluid_prefs` — Fluid sandbox prefs (JSON: mode, count, radius, gravity, tools)
 
 ## Easter egg
 
@@ -154,5 +163,6 @@ Per-game identity:
 - Una pregunta rara: midnight letter, serif type and ruled paper (Instrument Serif + Caveat)
 - Flappy: sunset synthwave (Chakra Petch + Inter), neon orange pipes and a glowing bird
 - Hook Run: gothic night (Saira Stencil One + Chakra Petch + Inter), bone moon and rust/toxic-green accents
+- Fluidos: dark lab, water-cyan / sand-amber accent switching (Chakra Petch)
 
 ## No tests, no CI, no linting, no formatting config

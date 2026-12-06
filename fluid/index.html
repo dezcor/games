@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fluidos — simulación de partículas</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="mode-water">
+    <div class="app">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-icon">💧</span>
+                <h1>FLUIDOS</h1>
+                <span class="tag">simulación de partículas en tiempo real</span>
+            </div>
+            <div class="stats">
+                <span class="chip" id="stat-fps">60 fps</span>
+                <span class="chip" id="stat-count">0 partículas</span>
+            </div>
+        </header>
+
+        <main class="layout">
+            <div class="stage" id="stage">
+                <canvas id="stage-canvas"></canvas>
+            </div>
+
+            <aside class="panel">
+                <section class="group">
+                    <h2>Material</h2>
+                    <div class="seg" id="mode-seg" role="group" aria-label="Material">
+                        <button type="button" data-mode="water" class="active" aria-pressed="true">💧 Agua</button>
+                        <button type="button" data-mode="sand" aria-pressed="false">🏜️ Arena</button>
+                    </div>
+                </section>
+
+                <section class="group">
+                    <h2>Herramienta</h2>
+                    <div class="seg" id="tool-seg" role="group" aria-label="Herramienta">
+                        <button type="button" data-tool="draw" class="active" aria-pressed="true">✏️ Dibujar</button>
+                        <button type="button" data-tool="push" aria-pressed="false">👋 Empujar</button>
+                        <button type="button" data-tool="wall" aria-pressed="false">🧱 Muros</button>
+                    </div>
+                    <p class="hint" id="tool-hint">Mantén pulsado y arrastra para verter el material.</p>
+                </section>
+
+                <section class="group">
+                    <h2>Simulación</h2>
+                    <div class="btn-grid">
+                        <button type="button" id="btn-pause">⏸ Pausa</button>
+                        <button type="button" id="btn-fill">🪣 Llenar</button>
+                        <button type="button" id="btn-clear">🧹 Limpiar</button>
+                        <button type="button" id="btn-clear-walls">🧱 Borrar muros</button>
+                    </div>
+                </section>
+
+                <section class="group">
+                    <div class="slider-row">
+                        <label for="count">Partículas <output id="count-out">1200</output></label>
+                        <input type="range" id="count" min="200" max="3000" step="100" value="1200">
+                    </div>
+                    <div class="slider-row">
+                        <label for="radius">Radio de interacción <output id="radius-out">22</output></label>
+                        <input type="range" id="radius" min="12" max="34" value="22">
+                    </div>
+                </section>
+
+                <section class="group">
+                    <h2>Gravedad</h2>
+                    <div class="slider-row">
+                        <label for="grav-angle">Dirección <output id="grav-angle-out">90°</output></label>
+                        <input type="range" id="grav-angle" min="0" max="359" value="90">
+                    </div>
+                    <div class="slider-row">
+                        <label for="grav-strength">Intensidad <output id="grav-strength-out">100%</output></label>
+                        <input type="range" id="grav-strength" min="0" max="200" value="100">
+                    </div>
+                    <label class="check">
+                        <input type="checkbox" id="grav-mouse">
+                        <span>Atraer hacia el ratón</span>
+                    </label>
+                </section>
+
+                <section class="group keys">
+                    <p><kbd>Espacio</kbd> pausa · <kbd>C</kbd> limpiar · <kbd>F</kbd> llenar ·
+                       <kbd>1</kbd>/<kbd>2</kbd> material · <kbd>D</kbd>/<kbd>E</kbd>/<kbd>M</kbd> herramienta</p>
+                    <p>Botón derecho: empujar · <kbd>Alt</kbd>+arrastrar: borrar muros</p>
+                </section>
+            </aside>
+        </main>
+    </div>
+
+    <script src="js/constants.js"></script>
+    <script src="js/domain/fluid.js"></script>
+    <script src="js/ports/clock.js"></script>
+    <script src="js/ports/renderer.js"></script>
+    <script src="js/ports/pointer.js"></script>
+    <script src="js/ports/hud.js"></script>
+    <script src="js/ports/input.js"></script>
+    <script src="js/ports/repository.js"></script>
+    <script src="js/adapters/frame.js"></script>
+    <script src="js/adapters/canvas.js"></script>
+    <script src="js/adapters/pointer.js"></script>
+    <script src="js/adapters/dom.js"></script>
+    <script src="js/adapters/keyboard.js"></script>
+    <script src="js/adapters/localStorage.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
