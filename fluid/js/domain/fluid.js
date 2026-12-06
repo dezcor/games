@@ -1,47 +1,14 @@
 /* ============================================================
-   Fluidos — simulación de partículas (SPH simplificado)
-   Método de doble densidad (Clavet et al. 2005) con rejilla
-   espacial hashing. Unidades: píxeles y "frames" (dt = 1 por
-   paso de 1/60 s). Módulo puro: sin DOM ni dependencias.
+   Fluidos — dominio puro: simulación de partículas y reglas
+   del sandbox. Método de doble densidad (Clavet et al. 2005)
+   con rejilla espacial hashing. Unidades: píxeles y "frames"
+   (dt = 1 por paso de 1/60 s). Sin DOM, sin localStorage.
+   Las constantes (MATERIALS, radios, bordes…) viven en
+   js/constants.js.
    ============================================================ */
 
-const MATERIALS = {
-    water: {
-        k: 0.06,          // rigidez (presión)
-        kNear: 0.12,      // rigidez cercana (anti-solapamiento)
-        rho0: 2.6,        // densidad en reposo
-        sigma: 0.12,      // viscosidad lineal
-        beta: 0.02,       // viscosidad cuadrática
-        tau: 0,           // fricción tangencial (el agua no la tiene)
-        negativePressure: true,   // permite cohesión (gotas)
-        restitution: 0.05,
-        friction: 0.985,  // amortiguación tangencial en contacto
-        drag: 0,          // el agua no tiene arrastre granular
-    },
-    sand: {
-        k: 0.06,          // rigidez: cohesión + incompresibilidad
-        kNear: 0.20,      // rigidez cercana (anti-solapamiento)
-        rho0: 7,          // densidad de reposo alta → cohesión que sostiene el montón
-        sigma: 0.30,      // viscosidad alta: peso granular
-        beta: 0.05,
-        tau: 1.0,         // fricción tangencial: disipa el cortante
-        negativePressure: true,  // cohesión: la arena se agrupa y apila
-        restitution: 0.0,
-        friction: 0.82,
-        drag: 0.5,        // arrastre granular: frena la dispersión y conserva el montículo
-        dragParaK: 0.10,  // la caída (paralela a la gravedad) casi no se frena
-    },
-};
-
-const GRAVITY_BASE = 0.10;   // px/frame² con intensidad 100%
-const MAX_WALLS = 3000;      // círculos de colisión máximo
-const WALL_BRUSH = 11;       // radio del pincel de muros
-const PUSH_RADIUS = 90;      // radio de la herramienta empujar
-const DRAW_BRUSH = 24;       // radio del chorro al dibujar
-const BOUNDARY = 3;          // margen contra los bordes
-
 class FluidSim {
-    constructor(capacity = 3200) {
+    constructor(capacity = SIM_CAPACITY) {
         this.capacity = capacity;
         this.n = 0;
 
@@ -62,10 +29,11 @@ class FluidSim {
         // Mundo
         this.width = 800;
         this.height = 600;
-        this.h = 22;                 // radio de interacción
-        this.mode = 'water';
+        this.h = DEFAULT_RADIUS;     // radio de interacción
+        this.mode = DEFAULT_MODE;
+        this.tool = DEFAULT_TOOL;
         this.gravity = { angle: 90, strength: 1, towardMouse: false };
-        this.maxParticles = 1200;
+        this.maxParticles = DEFAULT_MAX_PARTICLES;
 
         // Muros: trazos = puntos-círculo de colisión + render
         this.wallStrokes = [];       // [{ r, pts: [x,y,...] }]
@@ -105,9 +73,26 @@ class FluidSim {
         if (MATERIALS[mode]) this.mode = mode;
     }
 
+    setTool(tool) {
+        if (TOOLS.includes(tool)) this.tool = tool;
+    }
+
     setMaxParticles(count) {
         this.maxParticles = count;
         if (this.n > count) this.n = count; // recorta el exceso
+    }
+
+    setGravityAngle(angle) {
+        this.gravity.angle = angle;
+    }
+
+    /** @param {number} strength multiplicador (1 = 100%) */
+    setGravityStrength(strength) {
+        this.gravity.strength = strength;
+    }
+
+    setGravityToPointer(enabled) {
+        this.gravity.towardMouse = enabled;
     }
 
     _resizeGrid() {
@@ -331,7 +316,7 @@ class FluidSim {
     /* ── Paso de simulación ──────────────────────────────── */
 
     /**
-     * @param {object|null} interaction { pushX, pushY, pvx, pvy } — ratón empujando
+     * @param {object|null} interaction { pushX, pushY, pvx, pvy } — puntero empujando
      */
     step(interaction = null) {
         const M = MATERIALS[this.mode];
@@ -340,10 +325,10 @@ class FluidSim {
         const { x, y, vx, vy, ox, oy } = this;
         const h = this.h;
 
-        // 1) Gravedad (+ atracción hacia el ratón)
+        // 1) Gravedad (+ atracción hacia el puntero)
         this._applyGravity();
 
-        // 2) Herramienta empujar (impulso al ratón)
+        // 2) Herramienta empujar (impulso al puntero)
         if (interaction) this._applyPush(interaction);
 
         // 3) Integración (avance de posiciones)
@@ -434,7 +419,7 @@ class FluidSim {
             const d = Math.sqrt(d2) || 0.001;
             const f = 1 - d / R;
             const s = f * f * (3 - 2 * f) / d; // smoothstep / distancia
-            // Barrido: arrastre con el movimiento del ratón + separación radial
+            // Barrido: arrastre con el movimiento del puntero + separación radial
             vx[i] += (pvx * 0.22 + dx * s * 0.55) * f;
             vy[i] += (pvy * 0.22 + dy * s * 0.55) * f;
         }
@@ -685,7 +670,49 @@ class FluidSim {
         }
     }
 
-    /* ── Utilidades para el ratón ────────────────────────── */
+    /* ── Herramientas y puntero ──────────────────────────── */
+
+    /**
+     * Aplica la herramienta activa durante un paso de simulación.
+     * `pointer` es el snapshot vivo del PointerAdapter; el dominio
+     * consume su marca de paso (`needsNewStroke`, `lastStepX/Y`) y
+     * decae la velocidad suavizada cuando el puntero deja de moverse.
+     * @param {object} pointer
+     */
+    toolStep(pointer) {
+        // Decaimiento de la velocidad del puntero si deja de moverse
+        pointer.pvx *= 0.7;
+        pointer.pvy *= 0.7;
+        if (!pointer.down) return;
+        const rightClick = pointer.button === 2;
+        const erase = (pointer.alt || pointer.button === 1) && !rightClick;
+        if (this.tool === 'wall' && !rightClick && !erase) {
+            this.drawWalls(pointer.lastStepX, pointer.lastStepY, pointer.x, pointer.y,
+                          pointer.needsNewStroke);
+            pointer.needsNewStroke = false;
+        } else if (erase) {
+            this.eraseWalls(pointer.x, pointer.y);
+        }
+        if (this.tool === 'draw' && !rightClick) {
+            this.spawnStream(pointer.lastStepX, pointer.lastStepY, pointer.x, pointer.y,
+                            pointer.pvx, pointer.pvy);
+        }
+        pointer.lastStepX = pointer.x;
+        pointer.lastStepY = pointer.y;
+    }
+
+    /**
+     * Impulso de empujar para este paso: el botón derecho o la
+     * herramienta "push" barrren el fluido con el movimiento del
+     * puntero. @returns {object|null} { pushX, pushY, pvx, pvy }
+     */
+    pushInteraction(pointer) {
+        const pushing = pointer.down && (pointer.button === 2 || this.tool === 'push');
+        if (!pushing) return null;
+        return { pushX: pointer.x, pushY: pointer.y, pvx: pointer.pvx, pvy: pointer.pvy };
+    }
+
+    /* ── Utilidades para el puntero ──────────────────────── */
 
     setMouse(x, y, inside) {
         this.mouseX = x;

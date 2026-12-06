@@ -1,8 +1,9 @@
-/* ============================================================
-   Fluidos — renderizador de canvas
-   Sprites pregenerados (uno por tono del degradado de color)
-   dibujados con drawImage: rápido miles de partículas por frame.
-   ============================================================ */
+/**
+ * CanvasRendererAdapter — implements RendererPort.
+ * Dibuja el escenario desde el estado del dominio: partículas con
+ * sprites pregenerados (uno por tono del degradado de velocidad),
+ * muros, cursor de herramienta y brújula de gravedad.
+ */
 
 const LUT_STEPS = 48;
 
@@ -24,17 +25,20 @@ const RAMPS = {
 
 const SPEED_REF = 5.0; // px/frame que equivale a "rápido"
 
-class FluidRenderer {
-    constructor(canvas) {
+const CanvasRendererAdapter = {
+    canvas: null,
+    ctx: null,
+    dpr: 1,
+    width: 0,
+    height: 0,
+    mode: 'water',
+    sprites: [],
+
+    init(canvas) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
-        this.dpr = 1;
-        this.width = 0;
-        this.height = 0;
-        this.mode = 'water';
-        this.sprites = [];
         this._buildSprites('water');
-    }
+    },
 
     resize(width, height, dpr) {
         this.width = width;
@@ -42,14 +46,14 @@ class FluidRenderer {
         this.dpr = dpr;
         this.canvas.width = Math.round(width * dpr);
         this.canvas.height = Math.round(height * dpr);
-    }
+    },
 
     setMode(mode) {
         if (mode !== this.mode) {
             this.mode = mode;
             this._buildSprites(mode);
         }
-    }
+    },
 
     /* ── Sprites ─────────────────────────────────────────── */
 
@@ -63,7 +67,7 @@ class FluidRenderer {
             a[1] + (b[1] - a[1]) * f,
             a[2] + (b[2] - a[2]) * f,
         ];
-    }
+    },
 
     _buildSprites(mode) {
         this.sprites = [];
@@ -93,7 +97,7 @@ class FluidRenderer {
             c.fillRect(0, 0, S, S);
             this.sprites.push(cv);
         }
-    }
+    },
 
     /* ── Dibujo ──────────────────────────────────────────── */
 
@@ -104,9 +108,9 @@ class FluidRenderer {
 
         this._drawParticles(sim);
         this._drawWalls(sim);
-        this._drawCursor(sim, view);
+        this._drawCursor(view);
         this._drawGravityCompass(sim, view);
-    }
+    },
 
     _drawParticles(sim) {
         const ctx = this.ctx;
@@ -125,7 +129,7 @@ class FluidRenderer {
             ctx.drawImage(sprites[idx], x[i] - r, y[i] - r, size, size);
         }
         ctx.globalCompositeOperation = 'source-over';
-    }
+    },
 
     _drawWalls(sim) {
         const ctx = this.ctx;
@@ -151,16 +155,16 @@ class FluidRenderer {
             ctx.lineWidth = Math.max(1, stroke.r * 2 - 5);
             ctx.stroke();
         }
-    }
+    },
 
-    _drawCursor(sim, view) {
-        if (!view.mouseInside || view.pointerType === 'touch') return;
+    _drawCursor(view) {
+        if (!view.mouseInside) return;
         const ctx = this.ctx;
         const { x, y } = view.mouse;
         let r = null, color = 'rgba(255,255,255,0.35)';
-        if (view.tool === 'draw') r = 24;
-        else if (view.tool === 'push') { r = 90; color = 'rgba(140,200,255,0.25)'; }
-        else if (view.tool === 'wall') { r = 11; color = 'rgba(174,189,210,0.6)'; }
+        if (view.tool === 'draw') r = DRAW_BRUSH;
+        else if (view.tool === 'push') { r = PUSH_RADIUS; color = 'rgba(140,200,255,0.25)'; }
+        else if (view.tool === 'wall') { r = WALL_BRUSH; color = 'rgba(174,189,210,0.6)'; }
         if (r === null) return;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -171,7 +175,7 @@ class FluidRenderer {
         ctx.setLineDash([]);
         ctx.fillStyle = color.replace(/[\d.]+\)$/, '0.06)');
         ctx.fill();
-    }
+    },
 
     _drawGravityCompass(sim, view) {
         const ctx = this.ctx;
@@ -221,5 +225,5 @@ class FluidRenderer {
         ctx.closePath();
         ctx.fillStyle = view.accent;
         ctx.fill();
-    }
-}
+    },
+};
